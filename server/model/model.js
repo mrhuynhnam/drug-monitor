@@ -1,30 +1,29 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 let schema = new mongoose.Schema({
-    name : {
-        type : String,// name would be a string
-        required: true,// name is a required property
-        unique: true // the value of name must be unique
+    name: {
+        type: String, // name would be a string
+        required: true, // name is a required property
+        unique: true, // the value of name must be unique
     },
-    dosage : {
-        type : String,// dosage would be a string
-        required: true,// dosage is a required property
+    dosage: {
+        type: String, // dosage would be a string
+        required: true, // dosage is a required property
     },
-    card : {
+    card: {
         type: Number, // card would be a number
-        required: true
+        required: true,
     },
-    pack : {
-        type: Number,
-        required: true
-    },
-    perDay : {
+    pack: {
         type: Number,
         required: true,
-        unique: true
     },
-})
+    perDay: {
+        type: Number,
+        required: true,
+    },
+});
 
-const DrugDB = mongoose.model('drugs', schema);//drugs specifies the collection name, database to use was specified in connection string
+const DrugDB = mongoose.model("drugs", schema); //drugs specifies the collection name, database to use was specified in connection string
 
 module.exports = DrugDB;
