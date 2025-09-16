@@ -1,38 +1,122 @@
 <!-- add header -->
 <%- include('includes/_header') %>
-<!-- end header -->
-<!-- Main section -->
-<main id="main">
+    <!-- end header -->
 
-	<h2>Calculate Drugs to purchase</h2>
-	<p>For how many days do you want to purchase drugs?</p> <form id="drug_days"> <input type="number" id="days" value="30"> <button type="submit">Enter</button> </form>
+    <main id="main">
+        <h2>Calculate Drugs to Purchase</h2>
+        <p>For how many days do you want to purchase drugs?</p>
+        <form id="drug_days">
+            <input type="number" id="days" value="30" min="1">
+            <button type="submit">Enter</button>
+        </form>
 
-	<table id="purchase_table">	
-		<thead>
-			<tr>
-				<th>ID</th>
-				<th>Drug Name</th>
-				<th> Cards to Buy</th>
-				<th>Packs to Buy</th>
-			</tr>
-		</thead>
-		<tbody>
-			<!-- Loop through drugs -->
-			<% for(let i = 0; i < drugs.length; i++) {%>
-			<% let days = 30; %>
-			<% let pills = days*drugs[i].perDay; %>
-			<tr>
-				<td><%= i + 1 %></td>
-				<td><%= drugs[i].name %></td>
-				<td><%= Math.ceil(pills/drugs[i].card) %> (<%= drugs[i].pack/drugs[i].card %> <% if (drugs[i].pack/drugs[i].card < 2) { %> card <%} else { %> cards <% } %> per pack)</td>
-				<td><%= Math.ceil(pills/drugs[i].pack) %></td>
-			</tr>
-			<% } %> <!--  End loop -->
-		</tbody>
-	</table>
-</main>
-<!-- End main section -->
-<!-- add footer -->
-<%- include('includes/_footer') %>
-<!-- end footer-->
+        <table id="purchase_table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Drug Name</th>
+                    <th>Cards to Buy</th>
+                    <th>Packs to Buy</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="drug_rows">
+                <% for (let i = 0; i < drugs.length; i++) {
+                const initDays = 30;
+                const perDay = drugs[i].perDay || 0;
+                const card = drugs[i].card || 1;
+                const pack = drugs[i].pack || 1;
+                const pills = initDays * perDay;
+                const cardsToBuy = Math.ceil(pills / card);
+                const packsToBuy = Math.ceil(pills / pack);
+            %>
+                    <tr data-id="<%= drugs[i]._id %>" data-name="<%= drugs[i].name %>" data-card="<%= card %>" data-pack="<%= pack %>" data-perday="<%= perDay %>">
+                        <td>
+                            <%= i + 1 %>
+                        </td>
+                        <td>
+                            <%= drugs[i].name %>
+                        </td>
+                        <td class="cards">
+                            <%= cardsToBuy %> (
+                                <%= (pack / card).toFixed(2).replace(/\.00$/, '') %> cards per pack)</td>
+                        <td class="packs">
+                            <%= packsToBuy %>
+                        </td>
+                        <td>
+                            <button class="purchase-btn" data-id="<%= drugs[i]._id %>" data-qty="<%= packsToBuy %>">Purchase</button>
+                        </td>
+                    </tr>
+                    <% } %>
+            </tbody>
+        </table>
+    </main>
 
+    <script>
+        function updateTable(days) {
+            document.querySelectorAll("#drug_rows tr").forEach(row => {
+                const card = Number(row.dataset.card) || 1;
+                const pack = Number(row.dataset.pack) || 1;
+                const perDay = Number(row.dataset.perday) || 0;
+
+                const pills = days * perDay;
+                const cardsToBuy = Math.ceil(pills / card);
+                const packsToBuy = Math.max(0, Math.ceil(pills / pack));
+
+                const cardsCell = row.querySelector(".cards");
+                const packsCell = row.querySelector(".packs");
+                const btn = row.querySelector(".purchase-btn");
+
+                if (cardsCell) cardsCell.textContent = `${cardsToBuy} (${(pack / card).toFixed(2).replace(/\.00$/, '')} cards per pack)`;
+                if (packsCell) packsCell.textContent = packsToBuy;
+                if (btn) btn.dataset.qty = packsToBuy;
+            });
+        }
+
+        const initialDays = Number(document.getElementById('days').value) || 30;
+        updateTable(initialDays);
+
+        document.getElementById("drug_days").addEventListener("submit", function(e) {
+            e.preventDefault();
+            const days = Math.max(1, parseInt(document.getElementById("days").value, 10) || 1);
+            updateTable(days);
+        });
+
+        document.addEventListener("click", async function(e) {
+            const btn = e.target.closest && e.target.closest('.purchase-btn');
+            if (!btn) return;
+
+            e.preventDefault();
+            const row = btn.closest('tr');
+            const drugId = btn.dataset.id || (row && row.dataset.id);
+            const quantity = Number(btn.dataset.qty || 0);
+
+            if (!drugId) return alert("Error: Drug ID is missing!");
+            if (!quantity || quantity <= 0) return alert("Invalid purchase quantity");
+
+            try {
+                const res = await fetch(`/api/drugs/${encodeURIComponent(drugId)}/purchase`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        quantity
+                    })
+                });
+
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+                alert(data.message + "\nRemaining stock: " + (data.remaining || ''));
+
+                window.location.href = "/manage";
+            } catch (err) {
+                console.error(err);
+                alert("Error purchasing drug! See console for details.");
+            }
+        });
+    </script>
+
+    <!-- add footer -->
+    <%- include('includes/_footer') %>
+        <!-- end footer -->
