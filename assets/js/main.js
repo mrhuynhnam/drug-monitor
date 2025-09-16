@@ -1,66 +1,120 @@
-let url = location.host;//so it works locally and online
+let url = "localhost:3000"; // so it works locally
 
-$("table").rtResponsiveTables();//for the responsive tables plugin
+$("table").rtResponsiveTables(); // for the responsive tables plugin
 
-$("#add_drug").submit(function(event){//on a submit event on the element with id add_drug
-    alert($("#name").val() + " sent successfully!");//alert this in the browser
-})
+// Form add drug
+$("#add_drug").submit(function(event) {
+    alert($("#name").val() + " sent successfully!");
+});
 
+// Form update drug
+$("#update_drug").submit(function(event) {
+    event.preventDefault();
 
+    var unindexed_array = $(this).serializeArray(); // grab data from form
+    var data = {};
 
-$("#update_drug").submit(function(event){// on clicking submit
-    event.preventDefault();//prevent default submit behaviour
+    $.map(unindexed_array, function(n) {
+        data[n['name']] = n['value'];
+    });
 
-    //var unindexed_array = $("#update_drug");
-    var unindexed_array = $(this).serializeArray();//grab data from form
-    var data = {}
+    var request = {
+        "url": `http://${url}/api/drugs/${data.id}`,
+        "method": "PUT",
+        "data": data
+    };
 
-    $.map(unindexed_array, function(n, i){//assign keys and values from form data
-        data[n['name']] = n['value']
-    })
+    $.ajax(request).done(function(response) {
+        alert(data.name + " Updated Successfully!");
+        window.location.href = "/manage";
+    }).fail(function(err) {
+        alert("Error updating drug! Status: " + err.status + " - " + err.responseText);
+    });
+});
 
+// Delete drug
+if (window.location.pathname === "/manage") {
+    const $ondelete = $("table tbody td a.delete");
+    $ondelete.click(function() {
+        let id = $(this).attr("data-id");
 
-    var request = {//use a put API request to use data from above to replace what's on database
-    "url" : `https://${url}/api/drugs/${data.id}`,
-    "method" : "PUT",
-    "data" : data
+        let request = {
+            "url": `http://${url}/api/drugs/${id}`,
+            "method": "DELETE"
+        };
+
+        if (confirm("Do you really want to delete this drug?")) {
+            $.ajax(request).done(function(response) {
+                alert("Drug deleted Successfully!");
+                location.reload();
+            }).fail(function(err) {
+                alert("Error deleting drug! Status: " + err.status + " - " + err.responseText);
+            });
+        }
+    });
 }
 
-$.ajax(request).done(function(response){
-    alert(data.name + " Updated Successfully!");
-		window.location.href = "/manage";//redirects to index after alert is closed
-    })
+// Purchase drugs
+if (window.location.pathname === "/purchase") {
+    $("#drug_days").submit(function(event) {
+        event.preventDefault();
+        const days = +$("#days").val();
 
-})
+        $("#purchase_table tbody tr").each(function() {
+            const perDay = parseInt($(this).data("perday"));
+            const card = parseInt($(this).data("card"));
+            const pack = parseInt($(this).data("pack"));
 
-if(window.location.pathname == "/manage"){//since items are listed on manage
-    $ondelete = $("table tbody td a.delete"); //select the anchor with class delete
-    $ondelete.click(function(){//add click event listener
-        let id = $(this).attr("data-id") // pick the value from the data-id
+            const pills = days * perDay;
+            const cardsToBuy = Math.ceil(pills / card);
+            const packsToBuy = Math.ceil(pills / pack);
 
-        let request = {//save API request in variable
-            "url" : `https://${url}/api/drugs/${id}`,
-            "method" : "DELETE"
+            $(this).find(".cards").text(`${cardsToBuy} (${pack/card} cards per pack)`);
+            $(this).find(".packs").text(packsToBuy);
+
+            $(this).find(".purchase-btn").data("qty", packsToBuy);
+        });
+    });
+
+    $(document).on("click", ".purchase-btn", function(event) {
+        event.preventDefault();
+
+        const id = $(this).closest("tr").data("id");
+        const quantity = $(this).data("qty");
+
+        if (!id) {
+            alert("Error: Drug ID is missing!");
+            return;
         }
 
-        if(confirm("Do you really want to delete this drug?")){// bring out confirm box
-            $.ajax(request).done(function(response){// if confirmed, send API request
-                alert("Drug deleted Successfully!");//show an alert that it's done
-                location.reload();//reload the page
-            })
-        }
-
-    })
+        $.ajax({
+            url: `/api/drugs/${id}/purchase`,
+            method: "POST",
+            contentType: "application/json",
+            data: JSON.stringify({ quantity: quantity }),
+            success: function(response) {
+                alert(response.message + "\nRemaining stock: " + response.remaining);
+                location.reload();
+            },
+            error: function(xhr) {
+                alert("Error purchasing drug! Status: " + xhr.status + " - " + xhr.responseText);
+            }
+        });
+    });
 }
 
-if(window.location.pathname == "/purchase"){
-//$("#purchase_table").hide();
+// Global JS error handling
+window.onerror = function(message, source, lineno, colno, error) {
+    console.error("Error caught:", message, "at", source + ":" + lineno);
+    window.location.href = "/error";
+};
 
-$("#drug_days").submit(function(event){//on a submit event on the element with id add_drug
-    event.preventDefault();//prevent default submit behaviour
-    $("#purchase_table").show();
-    days = +$("#days").val();
-    alert("Drugs for " + days + " days!");//alert this in the browser
-})
+window.onunhandledrejection = function(event) {
+    console.error("Unhandled promise rejection:", event.reason);
+    window.location.href = "/error";
+};
 
-}
+$(document).ajaxError(function(event, jqxhr, settings, thrownError) {
+    console.error("AJAX Error:", thrownError, "on", settings.url);
+    window.location.href = "/error";
+});
