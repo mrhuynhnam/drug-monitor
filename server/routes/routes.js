@@ -1,25 +1,60 @@
-const express = require('express');// As in the server.js
-const route = express.Router(); //Allows us use express router in this file
-const services = require('../services/render');//uses the render.js file from services here
+const express = require('express');
+const route = express.Router();
 
-const controller = require('../controller/controller');//uses the render.js file from services here
+// Services (rendering views)
+const services = require('../services/render');
 
+// Controllers (CRUD logic)
+const controller = require('../controller/controller');
 
+// Middlewares (validate input)
+const checkName = require('../middlewares/checkName');
+const checkDosage = require('../middlewares/checkDosage');
+const checkCard = require('../middlewares/checkCard');
+const checkPack = require('../middlewares/checkPack');
+const checkPerDay = require('../middlewares/checkPerday');
+
+/* ----------------------- 
+   View Routes 
+----------------------- */
 route.get('/', services.home);
-
-
 route.get('/manage', services.manage);
 route.get('/dosage', services.dosage);
 route.get('/purchase', services.purchase);
 route.get('/add-drug', services.addDrug);
 route.get('/update-drug', services.updateDrug);
 
+/* ----------------------- 
+   API Routes (CRUD) 
+----------------------- */
+// Create
+route.post(
+    '/api/drugs',
+    checkName,
+    checkDosage,
+    checkCard,
+    checkPack,
+    checkPerDay,
+    controller.create
+);
 
-
-// API for CRUD operations
-route.post('/api/drugs', controller.create);
+// Read
 route.get('/api/drugs', controller.find);
-route.put('/api/drugs/:id', controller.update);
+
+// Update
+route.put(
+    '/api/drugs/:id',
+    checkName,
+    checkDosage,
+    checkCard,
+    checkPack,
+    checkPerDay,
+    controller.update
+);
+
+// Delete
 route.delete('/api/drugs/:id', controller.delete);
 
-module.exports = route;//exports this so it can always be used elsewhere
+
+
+module.exports = route;
